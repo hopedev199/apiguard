@@ -1,18 +1,39 @@
 [build-system]
-requires = ["setuptools>=61.0"]
+requires = ["setuptools>=77.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "apiguard-cli"
 version = "0.1.0"
-description = "Zero-config offline API security & IDOR static auditor."
+description = "Zero-config offline API security and IDOR static auditor for Python APIs."
 readme = "README.md"
 requires-python = ">=3.9"
+license = "MIT"
+authors = [
+    { name = "hopedev199", email = "chigoziesunday1991@gmail.com" },
+]
+keywords = ["security", "static-analysis", "fastapi", "idor", "api", "cli", "linter"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Topic :: Security",
+    "Topic :: Software Development :: Quality Assurance",
+]
 dependencies = [
     "typer==0.12.5",
     "click==8.1.7",
     "rich>=13.7.0",
 ]
 
+[project.urls]
+Homepage = "https://github.com/hopedev199/apiguard"
+Repository = "https://github.com/hopedev199/apiguard"
+Issues = "https://github.com/hopedev199/apiguard/issues"
+
 [project.scripts]
 apiguard = "apiguard.cli:app"
+
+[tool.setuptools]
+packages = ["apiguard"]

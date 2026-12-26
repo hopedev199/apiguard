@@ -1,5 +1,8 @@
 from pathlib import Path
 import os
+import json
+from collections import Counter
+from dataclasses import asdict
 import typer
 from rich.console import Console
 from rich.panel import Panel
@@ -15,12 +18,40 @@ SEVERITY_COLORS = {"CRITICAL": "bold red", "HIGH": "red", "MEDIUM": "yellow", "L
 def scan(
     path: Path = typer.Argument(Path("."), help="Directory or Python file to audit"),
     fail_on_high: bool = typer.Option(True, "--fail/--no-fail", help="Exit with code 1 if High/Critical issues exist"),
+    json_output: bool = typer.Option(False, "--json", help="Print machine-readable JSON report"),
 ):
     if not path.exists():
-        console.print(f"[bold red]Error:[/bold red] Path '{path}' does not exist.")
+        if json_output:
+            typer.echo(json.dumps({"tool": "apiguard", "version": __version__, "error": f"Path '{path}' does not exist."}, indent=2))
+        else:
+            console.print(f"[bold red]Error:[/bold red] Path '{path}' does not exist.")
         raise typer.Exit(code=2)
 
     files_scanned, findings = scan_directory(path)
+
+    if json_output:
+        counts = Counter(f.severity for f in findings)
+        report = {
+            "tool": "apiguard",
+            "version": __version__,
+            "path": str(path),
+            "files_scanned": files_scanned,
+            "summary": {
+                "total": len(findings),
+                "critical": counts.get("CRITICAL", 0),
+                "high": counts.get("HIGH", 0),
+                "medium": counts.get("MEDIUM", 0),
+                "low": counts.get("LOW", 0),
+            },
+            "findings": [
+                {**asdict(f), "file": os.path.relpath(f.file)}
+                for f in findings
+            ],
+        }
+        typer.echo(json.dumps(report, indent=2))
+        if fail_on_high and any(f.severity in {"CRITICAL", "HIGH"} for f in findings):
+            raise typer.Exit(code=1)
+        raise typer.Exit(code=0)
 
     console.print(
         Panel.fit(

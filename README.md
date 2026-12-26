@@ -22,6 +22,7 @@ Usage:
     apiguard path/to/app.py
     apiguard path/to/project
     apiguard --no-fail path/to/project
+    apiguard path/to/project --json
 
 Exit codes: 0 means no findings or --no-fail, 1 means High or Critical findings, 2 means path does not exist.
 

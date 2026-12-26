@@ -25,6 +25,7 @@ class APISecurityVisitor(ast.NodeVisitor):
     def __init__(self, filepath: Path):
         self.filepath = str(filepath)
         self.findings: list[Finding] = []
+        self.dynamic_sql_vars: set[str] = set()
 
     def _get_route_method(self, node):
         for dec in node.decorator_list:
@@ -137,6 +138,10 @@ class APISecurityVisitor(ast.NodeVisitor):
         )
 
     def visit_Assign(self, node):
+        if self._is_dynamic_string(node.value) and self._looks_like_sql(node.value):
+            for target in node.targets:
+                if isinstance(target, ast.Name):
+                    self.dynamic_sql_vars.add(target.id)
         for target in node.targets:
             if isinstance(target, ast.Name):
                 self._check_secret(target.id, node.value, node.lineno)
@@ -210,8 +215,59 @@ class APISecurityVisitor(ast.NodeVisitor):
             )
         )
 
+
+    SQL_METHODS = {"execute", "executemany", "executescript", "raw", "text"}
+    SQL_KEYWORDS = re.compile(
+        r"\b(select|insert|update|delete|drop|union|where|from|join)\b",
+        re.IGNORECASE,
+    )
+
+    def _is_dynamic_string(self, node):
+        if isinstance(node, ast.JoinedStr):
+            return any(isinstance(v, ast.FormattedValue) for v in node.values)
+        if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Mod, ast.Add)):
+            return True
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+            return node.func.attr in {"format", "format_map"}
+        return False
+
+    def _looks_like_sql(self, node):
+        return bool(self.SQL_KEYWORDS.search(ast.unparse(node)))
+
+    def _check_sql_injection(self, node):
+        method = None
+        if isinstance(node.func, ast.Attribute):
+            method = node.func.attr.lower()
+        elif isinstance(node.func, ast.Name):
+            method = node.func.id.lower()
+
+        if method not in self.SQL_METHODS or not node.args:
+            return
+
+        query = node.args[0]
+        dynamic = self._is_dynamic_string(query)
+        tracked = isinstance(query, ast.Name) and query.id in self.dynamic_sql_vars
+
+        if not (dynamic or tracked):
+            return
+        if dynamic and not self._looks_like_sql(query):
+            return
+
+        self.findings.append(
+            Finding(
+                rule_id="AG006",
+                severity="HIGH",
+                file=self.filepath,
+                line=node.lineno,
+                endpoint="SQL Query",
+                message="Possible SQL injection: dynamic SQL string passed to database execution.",
+                fix_hint="Use parameterized queries, for example execute('SELECT * FROM users WHERE id = ?', (user_id,)).",
+            )
+        )
+
     def visit_Call(self, node):
         self._check_cors(node)
+        self._check_sql_injection(node)
         for kw in node.keywords:
             if kw.arg:
                 self._check_secret(kw.arg, kw.value, getattr(kw.value, "lineno", node.lineno))

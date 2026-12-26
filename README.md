@@ -13,6 +13,7 @@ APIGuard uses Python AST analysis. It does not import or execute the code being 
 - AG003: Hardcoded debug=True.
 - AG004: Wildcard CORS origin. Medium alone, High when credentials are allowed.
 - AG005: Hardcoded secret, password, token, or API key. Secret values are redacted in reports.
+- AG006: Possible SQL injection from dynamic SQL strings passed to database execution methods. Parameterized queries are not flagged.
 
 ## Install
 

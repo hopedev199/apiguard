@@ -1,5 +1,7 @@
 # APIGuard CLI
 
+[![Tests](https://github.com/hopedev199/apiguard/actions/workflows/tests.yml/badge.svg)](https://github.com/hopedev199/apiguard/actions/workflows/tests.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 Zero-config offline API security and IDOR static auditor for Python APIs.
 
 APIGuard uses Python AST analysis. It does not import or execute the code being scanned.

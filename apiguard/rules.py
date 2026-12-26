@@ -165,7 +165,53 @@ class APISecurityVisitor(ast.NodeVisitor):
         self._inspect_endpoint(node)
         self.generic_visit(node)
 
+    def _contains_wildcard_origin(self, node):
+        if isinstance(node, ast.Constant):
+            return node.value == "*"
+        if isinstance(node, (ast.List, ast.Tuple, ast.Set)):
+            return any(self._contains_wildcard_origin(item) for item in node.elts)
+        if isinstance(node, ast.Dict):
+            for key, value in zip(node.keys, node.values):
+                if isinstance(key, ast.Constant) and key.value in {"origins", "origin", "allow_origins"}:
+                    if self._contains_wildcard_origin(value):
+                        return True
+                elif self._contains_wildcard_origin(value):
+                    return True
+        return False
+
+    def _check_cors(self, node):
+        keywords = {kw.arg: kw.value for kw in node.keywords if kw.arg}
+        origin_nodes = [
+            keywords[name]
+            for name in ("allow_origins", "origins", "origin", "resources")
+            if name in keywords
+        ]
+        if not any(self._contains_wildcard_origin(item) for item in origin_nodes):
+            return
+
+        credentials = False
+        for name in ("allow_credentials", "supports_credentials"):
+            value = keywords.get(name)
+            if isinstance(value, ast.Constant) and value.value is True:
+                credentials = True
+
+        self.findings.append(
+            Finding(
+                rule_id="AG004",
+                severity="HIGH" if credentials else "MEDIUM",
+                file=self.filepath,
+                line=node.lineno,
+                endpoint="CORS Config",
+                message=(
+                    "Wildcard CORS origin '*' allows any website to call this API"
+                    + (" with credentials." if credentials else ".")
+                ),
+                fix_hint="Restrict origins to trusted frontends, for example allow_origins=['https://app.example.com'].",
+            )
+        )
+
     def visit_Call(self, node):
+        self._check_cors(node)
         for kw in node.keywords:
             if kw.arg:
                 self._check_secret(kw.arg, kw.value, getattr(kw.value, "lineno", node.lineno))

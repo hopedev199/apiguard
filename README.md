@@ -1,0 +1,32 @@
+# APIGuard CLI
+
+Zero-config offline API security and IDOR static auditor for Python APIs.
+
+APIGuard uses Python AST analysis. It does not import or execute the code being scanned.
+
+## Rules
+
+- AG001: Endpoint accepts an object ID without a detectable ownership check. Critical without authentication, High with authentication.
+- AG002: State-changing endpoint has no detectable authentication dependency.
+- AG003: Hardcoded debug=True.
+
+## Install
+
+```bash
+cd ~/apiguard
+pip install -e .
+```
+
+Usage:
+
+    apiguard path/to/app.py
+    apiguard path/to/project
+    apiguard --no-fail path/to/project
+
+Exit codes: 0 means no findings or --no-fail, 1 means High or Critical findings, 2 means path does not exist.
+
+Tests:
+
+    python -m unittest discover -s tests -v
+
+Limitations: APIGuard is a heuristic static auditor. Authentication alone does not prove ownership. Ownership checks hidden in services, middleware, decorators, or complex authorization layers may need manual review.

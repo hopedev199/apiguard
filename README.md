@@ -21,7 +21,7 @@ The vulnerable example intentionally triggers every current rule. The safe examp
 
 Install the latest release wheel:
 
-    pip install https://github.com/hopedev199/apiguard/releases/download/v0.1.1/apiguard_py-0.1.1-py3-none-any.whl
+    pip install https://github.com/hopedev199/apiguard/releases/download/v0.1.2/apiguard_py-0.1.2-py3-none-any.whl
 
 Or install directly from GitHub:
 
@@ -39,6 +39,7 @@ For local development:
     apiguard path/to/project
     apiguard path/to/project --json
     apiguard --no-fail path/to/project
+    apiguard path/to/project --include-tests
 
 Exit codes:
 
@@ -51,13 +52,13 @@ Exit codes:
 | Rule | Severity | Description |
 | --- | --- | --- |
 | AG001 | Critical / High | Endpoint accepts an object ID without a detectable ownership check |
-| AG002 | High | State-changing endpoint has no detectable authentication dependency |
+| AG002 | High / Medium | State-changing endpoint has no detectable authentication dependency |
 | AG003 | Medium | Hardcoded debug=True |
 | AG004 | Medium / High | Wildcard CORS origin, High when credentials are allowed |
 | AG005 | High | Hardcoded secret, password, token, or API key |
 | AG006 | High | Possible SQL injection from dynamic SQL passed to a database execution method |
 
-Secret values are redacted in reports. Parameterized SQL queries are not flagged by AG006.
+Test files are skipped by default; use `--include-tests` to scan them. Secret values are redacted in reports. Parameterized SQL queries are not flagged by AG006.
 
 ## Use in CI
 
@@ -79,3 +80,8 @@ APIGuard is a heuristic static auditor, not a replacement for manual security re
 ## License
 
 MIT
+
+
+## Validation
+
+APIGuard was tested against three real FastAPI projects: the FastAPI full-stack template, FastAPI RealWorld example app, and Full Stack FastAPI PostgreSQL. After false-positive fixes in v0.1.2, the first two pass cleanly and the third reports one Medium finding for its intentional public contact endpoint.

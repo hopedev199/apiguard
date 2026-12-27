@@ -19,6 +19,7 @@ def scan(
     path: Path = typer.Argument(Path("."), help="Directory or Python file to audit"),
     fail_on_high: bool = typer.Option(True, "--fail/--no-fail", help="Exit with code 1 if High/Critical issues exist"),
     json_output: bool = typer.Option(False, "--json", help="Print machine-readable JSON report"),
+    include_tests: bool = typer.Option(False, "--include-tests", help="Also scan test files"),
 ):
     if not path.exists():
         if json_output:
@@ -27,7 +28,7 @@ def scan(
             console.print(f"[bold red]Error:[/bold red] Path '{path}' does not exist.")
         raise typer.Exit(code=2)
 
-    files_scanned, findings = scan_directory(path)
+    files_scanned, findings = scan_directory(path, include_tests=include_tests)
 
     if json_output:
         counts = Counter(f.severity for f in findings)

@@ -20,12 +20,30 @@ AUTH_KEYWORDS = {
     "role", "token", "jwt", "login_required", "permission_required",
     "get_current_user", "verify_token", "api_key"
 }
+AUTH_PATTERNS = (
+    "current_user", "get_current", "require_", "verify_", "check_",
+    "permission", "login_required", "auth", "superuser", "admin",
+    "owner", "api_key", "token",
+)
 
 class APISecurityVisitor(ast.NodeVisitor):
     def __init__(self, filepath: Path):
         self.filepath = str(filepath)
         self.findings: list[Finding] = []
         self.dynamic_sql_vars: set[str] = set()
+        self.router_auth: dict[str, bool] = {}
+
+    def visit_Module(self, node):
+        for child in ast.walk(node):
+            if isinstance(child, ast.Assign) and isinstance(child.value, ast.Call):
+                func = ast.unparse(child.value.func).lower()
+                if func.endswith("apirouter") or func.endswith("router"):
+                    text = ast.unparse(child.value).lower()
+                    has = any(x in text for x in AUTH_PATTERNS)
+                    for target in child.targets:
+                        if isinstance(target, ast.Name):
+                            self.router_auth[target.id] = has
+        self.generic_visit(node)
 
     def _get_route_method(self, node):
         for dec in node.decorator_list:
@@ -34,6 +52,14 @@ class APISecurityVisitor(ast.NodeVisitor):
                 if method in HTTP_METHODS:
                     return method
         return None
+
+    def _get_route_path(self, node):
+        for dec in node.decorator_list:
+            if isinstance(dec, ast.Call) and dec.args:
+                first = dec.args[0]
+                if isinstance(first, ast.Constant) and isinstance(first.value, str):
+                    return first.value.lower()
+        return ""
 
     def _collect_identifiers(self, node):
         names = set()
@@ -46,6 +72,11 @@ class APISecurityVisitor(ast.NodeVisitor):
 
 
     def _has_ownership_check(self, node, id_params):
+        text_all = ast.unparse(node).lower()
+        if "is_superuser" in text_all or "is_admin" in text_all or "is_staff" in text_all:
+            return True
+        if "current_user" in text_all and ("== current_user" in text_all or "current_user ==" in text_all or "current_user.id" in text_all):
+            return True
         owner_markers = ("owner", "user_id", "created_by", "account_id", "tenant_id", "customer_id")
         auth_markers = ("current_user", "request.user", "user.id", "auth")
         for child in ast.walk(node):
@@ -73,17 +104,27 @@ class APISecurityVisitor(ast.NodeVisitor):
             return
 
         identifiers = self._collect_identifiers(node)
-        has_auth = bool(identifiers.intersection(AUTH_KEYWORDS))
+        has_auth = bool(identifiers.intersection(AUTH_KEYWORDS)) or any(
+            pattern in ident for ident in identifiers for pattern in AUTH_PATTERNS
+        )
+        for dec in node.decorator_list:
+            if isinstance(dec, ast.Call) and isinstance(dec.func, ast.Attribute):
+                base = dec.func.value
+                if isinstance(base, ast.Name) and self.router_auth.get(base.id):
+                    has_auth = True
 
+        route_path = self._get_route_path(node)
+        public_markers = ("login", "register", "signup", "sign-up", "contact", "forgot", "reset-password", "webhook", "health")
+        is_public = any(m in route_path or m in node.name.lower() for m in public_markers)
         if method in WRITE_METHODS and not has_auth:
             self.findings.append(
                 Finding(
                     rule_id="AG002",
-                    severity="HIGH",
+                    severity="MEDIUM" if is_public else "HIGH",
                     file=self.filepath,
                     line=node.lineno,
                     endpoint=f"{method.upper()} {node.name}()",
-                    message="State-changing endpoint has no detectable authentication dependency.",
+                    message="Public state-changing endpoint has no detectable authentication. Verify this is intentional and rate-limited." if is_public else "State-changing endpoint has no detectable authentication dependency.",
                     fix_hint="Inject an auth dependency (e.g., user=Depends(get_current_user)).",
                 )
             )

@@ -19,7 +19,11 @@ The vulnerable example intentionally triggers every current rule. The safe examp
 
 ## Install
 
-Install directly from GitHub:
+Install the latest release wheel:
+
+    pip install https://github.com/hopedev199/apiguard/releases/download/v0.1.1/apiguard_py-0.1.1-py3-none-any.whl
+
+Or install directly from GitHub:
 
     pip install git+https://github.com/hopedev199/apiguard.git
 

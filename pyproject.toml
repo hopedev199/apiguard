@@ -3,8 +3,8 @@ requires = ["setuptools>=77.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "apiguard-cli"
-version = "0.1.0"
+name = "apiguard-py"
+version = "0.1.1"
 description = "Zero-config offline API security and IDOR static auditor for Python APIs."
 readme = "README.md"
 requires-python = ">=3.9"

@@ -7,6 +7,16 @@ Zero-config offline API security and IDOR static auditor for Python APIs.
 
 APIGuard uses Python AST analysis. It does not import or execute the code being scanned, so it is safe to run against untrusted projects and in CI.
 
+
+## Sister tools
+
+- **webguard** - Scan a live website for XSS, SQLi, IDOR, exposed .env: https://github.com/hopedev199/webguard
+- **sec7** - Scope-guarded mobile security toolkit for Termux: https://github.com/hopedev199/sec7
+
+APIGuard scans your Python API code. Webguard scans the running website.
+
+If APIGuard helps you, please star the repo.
+
 ## Quick demo
 
     git clone https://github.com/hopedev199/apiguard.git
